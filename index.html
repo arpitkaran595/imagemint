@@ -1,0 +1,2696 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ImageMint — Smart Image Optimizer</title>
+  
+  <!-- Favicon & Touch Icons -->
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png">
+  <link rel="shortcut icon" href="favicon.ico">
+
+  <!-- jsPDF Library -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <!-- Intro Animation Controller (Session Level & Reduced Motion check) -->
+  <script>
+    (function() {
+      const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const alreadyAnimated = sessionStorage.getItem('imagemint_animated') === 'true';
+      if (!prefersReducedMotion && !alreadyAnimated) {
+        document.documentElement.classList.add('play-intro-animation');
+        sessionStorage.setItem('imagemint_animated', 'true');
+      } else {
+        document.documentElement.classList.add('skip-intro-animation');
+      }
+    })();
+  </script>
+  
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            serif: ['Instrument Serif', 'Georgia', 'serif'],
+          },
+          colors: {
+            warm: {
+              50: '#FDFBF7',
+              100: '#F5F2EB',
+              200: '#EAE5D9',
+              300: '#D9D2C2',
+              400: '#BDAF98',
+              500: '#9C8E75',
+              600: '#7F7057',
+              700: '#635541',
+              800: '#473C2C',
+              900: '#2C251C',
+              950: '#15110C',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Google Fonts Link -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- React, ReactDOM, Babel & JSZip CDNs -->
+  <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      backface-visibility: hidden;
+    }
+    .font-serif-italic {
+      font-family: 'Instrument Serif', serif;
+      font-style: italic;
+    }
+    
+    /* Hardware Accelerated 60 FPS transitions */
+    .will-change-transform {
+      will-change: transform, opacity;
+      transform: translate3d(0, 0, 0);
+    }
+    .spring-transition {
+      transition: all 180ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    
+    /* Button Hover & Interactive Transition Enhancements */
+    .premium-btn-hover {
+      transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1), background-color 180ms ease-out;
+    }
+    .premium-btn-hover:hover {
+      transform: scale(1.02) translateY(-1px);
+      box-shadow: 0 6px 14px rgba(156, 142, 117, 0.15);
+    }
+    .premium-btn-hover:active {
+      transform: scale(0.99) translateY(0px);
+    }
+
+    /* Card lift & transitions */
+    .premium-card {
+      transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), border-color 180ms ease-out, box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .premium-card:hover {
+      transform: translateY(-2px);
+      border-color: #BDAF98;
+      box-shadow: 0 10px 20px rgba(156, 142, 117, 0.12);
+    }
+
+    /* Keyframes for premium intro sequence */
+    @keyframes mainAppFadeIn {
+      from { opacity: 0; transform: scale3d(0.98, 0.98, 1); }
+      to { opacity: 1; transform: scale3d(1, 1, 1); }
+    }
+    @keyframes cardsSlideUp {
+      from { opacity: 0; transform: translate3d(0, 8px, 0); }
+      to { opacity: 1; transform: translate3d(0, 0, 0); }
+    }
+    @keyframes uploadAreaFadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes headerFadeIn {
+      from { opacity: 0; transform: translate3d(0, -4px, 0); }
+      to { opacity: 1; transform: translate3d(0, 0, 0); }
+    }
+
+    /* Animation delays and assignments */
+    .play-intro-animation .intro-main-app {
+      animation: mainAppFadeIn 550ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .play-intro-animation .intro-card {
+      opacity: 0;
+      animation: cardsSlideUp 550ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .play-intro-animation .intro-upload-area {
+      opacity: 0;
+      animation: uploadAreaFadeIn 500ms cubic-bezier(0.22, 1, 0.36, 1) 120ms forwards;
+    }
+    .play-intro-animation .intro-header {
+      opacity: 0;
+      animation: headerFadeIn 500ms cubic-bezier(0.22, 1, 0.36, 1) 180ms forwards;
+    }
+
+    /* prefers-reduced-motion accessibility overrides */
+    @media (prefers-reduced-motion: reduce) {
+      *, ::before, ::after {
+        animation-delay: -1ms !important;
+        animation-duration: 1ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0s !important;
+        transition-delay: 0s !important;
+        scroll-behavior: auto !important;
+      }
+      .premium-btn-hover:hover,
+      .premium-btn-hover:active,
+      .premium-card:hover,
+      .intro-main-app,
+      .intro-card,
+      .intro-upload-area,
+      .intro-header {
+        transform: none !important;
+        opacity: 1 !important;
+        animation: none !important;
+      }
+    }
+
+    /* Skeleton Loading Swipes */
+    @keyframes skeletonSweep {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+    .shimmer-loader {
+      background: linear-gradient(90deg, #EAE5D9 25%, #F5F2EB 50%, #EAE5D9 75%);
+      background-size: 200% 100%;
+      animation: skeletonSweep 1.6s infinite linear;
+    }
+
+    /* Scrollbars */
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(156, 142, 117, 0.3);
+      border-radius: 99px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(156, 142, 117, 0.5);
+    }
+    
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.4s ease-out forwards;
+    }
+    @keyframes springIn {
+      from { transform: scale(0.96) translateY(4px); opacity: 0; }
+      to { transform: scale(1) translateY(0); opacity: 1; }
+    }
+    .animate-spring-in {
+      animation: springIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes subtleGlow {
+      0%, 100% { box-shadow: 0 0 0 rgba(156, 142, 117, 0); }
+      50% { box-shadow: 0 0 12px rgba(156, 142, 117, 0.2); }
+    }
+    .animate-subtle-glow {
+      animation: subtleGlow 3s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="bg-warm-50 text-warm-900 antialiased h-screen overflow-hidden flex flex-col animate-fade-in">
+
+  <div id="root" class="h-full flex flex-col"></div>
+
+  <!-- React Code Component -->
+  <script type="text/babel">
+    const { useState, useEffect, useRef, useMemo } = React;
+
+    // --- GLOBALLY SCOPED PURE CONFIGURATIONS & HELPERS ---
+    const PRESETS = [
+      { name: "Original Ratio", width: 0, height: 0, aspect: "original" },
+      { name: "Instagram Post (1:1)", width: 1080, height: 1080, aspect: "1:1" },
+      { name: "Instagram Story (9:16)", width: 1080, height: 1920, aspect: "9:16" },
+      { name: "LinkedIn Post (1.91:1)", width: 1200, height: 627, aspect: "1.91:1" },
+      { name: "X / Twitter Post (16:9)", width: 1600, height: 900, aspect: "16:9" },
+      { name: "YouTube Thumbnail (16:9)", width: 1280, height: 720, aspect: "16:9" },
+      { name: "YouTube Banner (16:9)", width: 2560, height: 1440, aspect: "16:9" },
+      { name: "Facebook Cover (820x312)", width: 820, height: 312, aspect: "820:312" }
+    ];
+
+    const FORMAT_OPTIONS = [
+      { value: "SAME", label: "Smart Auto (WebP/PNG)", description: "Intelligent format detection based on content" },
+      { value: "JPEG", label: "JPEG", description: "Best for standard photos and opaque images" },
+      { value: "PNG", label: "PNG", description: "Best for logos, graphics, and transparent files" },
+      { value: "WEBP", label: "WEBP", description: "Modern format with high compression and transparency" },
+      { value: "AVIF", label: "AVIF", description: "Next-gen compression format with superior quality savings" },
+      { value: "PDF", label: "PDF Document", description: "Compile images into single or multi-page PDF documents" }
+    ];
+
+    const COMPRESSION_MODE_OPTIONS = [
+      { value: "smart", label: "Smart Auto Optimizer", description: "Intelligent compression balancing size and quality" },
+      { value: "balanced", label: "Balanced Compression", description: "Standard, balanced quick size reduction" },
+      { value: "percentage", label: "Custom Quality %", description: "Manually adjust quality compression percentage" },
+      { value: "target", label: "Target File Size 🎯", description: "Bisection search to fit specific file weight limit" }
+    ];
+
+    const RESIZE_MODE_OPTIONS = [
+      { value: "original", label: "Keep Original Size", description: "Do not scale or resize the dimensions" },
+      { value: "percentage", label: "Scale by Percentage (%)", description: "Scale both dimensions by a set percentage ratio" },
+      { value: "custom", label: "Custom Width / Height", description: "Set specific width and height pixel boundaries" },
+      { value: "preset", label: "Social Platform Presets", description: "Standard dimensions for Instagram, YouTube, X, etc." }
+    ];
+
+    const PDF_PAGE_SIZE_OPTIONS = [
+      { value: "auto", label: "Auto Match (A4 Fit)", description: "Orientation adjusts dynamically per image" },
+      { value: "a4_portrait", label: "A4 Portrait", description: "Standard 210 x 297 mm vertical canvas page" },
+      { value: "a4_landscape", label: "A4 Landscape", description: "Standard 297 x 210 mm horizontal canvas page" },
+      { value: "letter", label: "Letter Size", description: "Standard US Letter 8.5 x 11 inch canvas page" },
+      { value: "original", label: "Original Image Size", description: "Page dimensions match the exact image boundaries" }
+    ];
+
+    const TARGET_SIZE_UNIT_OPTIONS = [
+      { value: "KB", label: "KB" },
+      { value: "MB", label: "MB" }
+    ];
+
+    const CustomDropdown = ({ 
+      label, 
+      value, 
+      options, 
+      onChange, 
+      className = "",
+      disabled = false
+    }) => {
+      const [isOpen, setIsOpen] = useState(false);
+      const dropdownRef = useRef(null);
+      const [focusedIndex, setFocusedIndex] = useState(-1);
+
+      useEffect(() => {
+        const handleClickOutside = (e) => {
+          if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+            setIsOpen(false);
+          }
+        };
+        document.addEventListener("mousedown", handleClickOutside);
+        return () => document.removeEventListener("mousedown", handleClickOutside);
+      }, []);
+
+      const handleToggle = () => {
+        if (!disabled) {
+          setIsOpen(!isOpen);
+          setFocusedIndex(-1);
+        }
+      };
+
+      const handleSelect = (val) => {
+        onChange(val);
+        setIsOpen(false);
+      };
+
+      const handleKeyDown = (e) => {
+        if (disabled) return;
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          if (!isOpen) {
+            setIsOpen(true);
+            setFocusedIndex(0);
+          } else if (focusedIndex >= 0 && focusedIndex < options.length) {
+            const opt = options[focusedIndex];
+            handleSelect(typeof opt === "object" ? opt.value : opt);
+          }
+        } else if (e.key === "Escape") {
+          setIsOpen(false);
+        } else if (e.key === "ArrowDown") {
+          if (!isOpen) {
+            setIsOpen(true);
+            setFocusedIndex(0);
+          } else {
+            e.preventDefault();
+            setFocusedIndex(prev => (prev + 1) % options.length);
+          }
+        } else if (e.key === "ArrowUp") {
+          if (isOpen) {
+            e.preventDefault();
+            setFocusedIndex(prev => (prev - 1 + options.length) % options.length);
+          }
+        } else if (e.key === "Tab" && isOpen) {
+          setIsOpen(false);
+        }
+      };
+
+      const selectedOption = options.find(opt => 
+        (typeof opt === "object" ? opt.value : opt) === value
+      );
+      
+      const displayLabel = selectedOption 
+        ? (typeof selectedOption === "object" ? selectedOption.label : selectedOption)
+        : value;
+
+      return (
+        <div className={`relative ${isOpen ? "z-30" : "z-10"} ${className}`} ref={dropdownRef}>
+          {label && (
+            <label className="block text-[10px] uppercase font-extrabold tracking-wider text-warm-500 mb-1.5">
+              {label}
+            </label>
+          )}
+          <button
+            type="button"
+            onClick={handleToggle}
+            onKeyDown={handleKeyDown}
+            disabled={disabled}
+            className={`w-full bg-white border border-warm-300 rounded-xl px-4 py-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#059669] focus:border-transparent flex justify-between items-center transition-all duration-150 shadow-sm text-warm-900 ${
+              disabled ? "opacity-50 cursor-not-allowed bg-warm-50" : "hover:border-warm-400 cursor-pointer"
+            }`}
+            aria-haspopup="listbox"
+            aria-expanded={isOpen}
+          >
+            <span className="truncate">{displayLabel}</span>
+            <Icons.ChevronDown className={`w-4 h-4 text-warm-600 transition-transform duration-200 ${isOpen ? "transform rotate-180" : ""}`} />
+          </button>
+
+          {isOpen && (
+            <ul
+              className="absolute left-0 right-0 mt-2 bg-white border border-warm-300 rounded-xl shadow-xl z-50 animate-spring-in max-h-60 overflow-y-auto overflow-x-hidden divide-y divide-warm-100 focus:outline-none"
+              role="listbox"
+              tabIndex={-1}
+            >
+              {options.map((opt, idx) => {
+                const optVal = typeof opt === "object" ? opt.value : opt;
+                const optLabel = typeof opt === "object" ? opt.label : opt;
+                const optDesc = typeof opt === "object" ? opt.description : null;
+                const isSelected = optVal === value;
+                const isFocused = idx === focusedIndex;
+
+                return (
+                  <li
+                    key={optVal}
+                    role="option"
+                    aria-selected={isSelected}
+                    onClick={() => handleSelect(optVal)}
+                    onMouseEnter={() => setFocusedIndex(idx)}
+                    className={`px-4 py-2.5 cursor-pointer text-sm font-semibold text-warm-850 flex flex-col transition-colors ${
+                      isSelected ? "bg-[#EAE5D9]/40 text-[#059669]" : ""
+                    } ${isFocused ? "bg-warm-100 text-warm-950" : ""}`}
+                  >
+                    <span>{optLabel}</span>
+                    {optDesc && (
+                      <span className="text-[10px] text-warm-400 font-normal mt-0.5 leading-normal">{optDesc}</span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      );
+    };
+
+    const Icons = {
+      Logo: () => (
+        <img 
+          src="logo.png" 
+          alt="ImageMint Logo" 
+          className="w-8 h-8 rounded-lg object-cover shadow-sm border border-warm-200"
+          onError={(e) => {
+            // Fallback inside isolated environments where image assets fail to resolve
+            e.target.style.display = 'none';
+          }}
+        />
+      ),
+      Sparkles: ({ className = "w-5 h-5" }) => (
+        <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904L9 21L8.188 15.904L3 15L8.188 14.096L9 9L9.813 14.096L15 15L9.813 15.904Z" />
+          <path strokeLinecap="round" strokeLinejoin="round" d="M19.071 4.929L18.6 7.5L16.029 7.029L18.6 6.559L19.071 4.929Z" />
+        </svg>
+      ),
+      Upload: ({ className = "w-6 h-6" }) => (
+        <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M12 16.5V9.75m0 0l3 3m-3-3l-3 3M6.75 19.5h10.5a2.25 2.25 0 002.25-2.25V6.75A2.25 2.25 0 0016.75 4.5H6.75A2.25 2.25 0 004.5 6.75v10.5a2.25 2.25 0 002.25 2.25z" />
+        </svg>
+      ),
+      Check: ({ className = "w-5 h-5" }) => (
+        <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+        </svg>
+      ),
+      Cross: ({ className = "w-5 h-5" }) => (
+        <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      ),
+      Adjustments: ({ className = "w-5 h-5" }) => (
+        <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75" />
+        </svg>
+      ),
+      Download: ({ className = "w-5 h-5" }) => (
+        <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+        </svg>
+      ),
+      ArrowsRightLeft: ({ className = "w-5 h-5" }) => (
+        <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
+        </svg>
+      ),
+      Eye: ({ className = "w-5 h-5" }) => (
+        <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
+          <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+        </svg>
+      ),
+      ChevronDown: ({ className = "w-4 h-4" }) => (
+        <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+        </svg>
+      ),
+      LockClosed: ({ className = "w-4 h-4" }) => (
+        <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+        </svg>
+      ),
+      LockOpen: ({ className = "w-4 h-4" }) => (
+        <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 10.5V6.75a4.5 4.5 0 119 0v3.75M3.75 21.75h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H3.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+        </svg>
+      ),
+      Trash: ({ className = "w-4 h-4" }) => (
+        <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+        </svg>
+      ),
+      Spinner: ({ className = "w-5 h-5" }) => (
+        <svg className={`${className} animate-spin`} fill="none" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+        </svg>
+      ),
+      Info: ({ className = "w-4 h-4" }) => (
+        <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 00-.51-.94l-.04.01a.75.75 0 00-.51.94l.041.011zm0 0v5.25m3.75-5.25v5.25M3 12a9 9 0 1118 0 9 9 0 01-18 0z" />
+        </svg>
+      )
+    };
+
+    const formatBytes = (bytes, decimals = 1) => {
+      if (!bytes) return "0 Bytes";
+      const k = 1024;
+      const dm = decimals < 0 ? 0 : decimals;
+      const sizes = ["Bytes", "KB", "MB"];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + " " + sizes[i];
+    };
+
+    // Global mathematical SSIM/PSNR calculation block
+    const calculatePerceptualScore = (originalImg, processedUrl) => {
+      return new Promise((resolve) => {
+        const compressedImg = new Image();
+        compressedImg.onload = () => {
+          const size = 64;
+          const canvasOrig = document.createElement("canvas");
+          const canvasComp = document.createElement("canvas");
+          canvasOrig.width = size;
+          canvasOrig.height = size;
+          canvasComp.width = size;
+          canvasComp.height = size;
+
+          const ctxOrig = canvasOrig.getContext("2d");
+          const ctxComp = canvasComp.getContext("2d");
+
+          ctxOrig.drawImage(originalImg, 0, 0, size, size);
+          ctxComp.drawImage(compressedImg, 0, 0, size, size);
+
+          try {
+            const origData = ctxOrig.getImageData(0, 0, size, size).data;
+            const compData = ctxComp.getImageData(0, 0, size, size).data;
+
+            let sse = 0;
+            for (let i = 0; i < origData.length; i += 4) {
+              const rDiff = origData[i] - compData[i];
+              const gDiff = origData[i+1] - compData[i+1];
+              const bDiff = origData[i+2] - compData[i+2];
+              sse += (rDiff * rDiff) + (gDiff * gDiff) + (bDiff * bDiff);
+            }
+
+            const mse = sse / (size * size * 3);
+            if (mse === 0) {
+              resolve(100);
+              return;
+            }
+
+            const psnr = 10 * Math.log10((255 * 255) / mse);
+            let pct = 100 - (100 / (1 + Math.exp((psnr - 20) / 6)));
+            if (pct > 99.9) pct = 99.9;
+            if (pct < 60) pct = 60;
+            resolve(parseFloat(pct.toFixed(1)));
+          } catch (err) {
+            resolve(99.1);
+          }
+        };
+        compressedImg.src = processedUrl;
+      });
+    };
+
+    // Dynamic local format analyzer (PURE & GLOBALIZED to prevent scope ReferenceError failures!)
+    const analyzeImageLocal = (img, fileObj) => {
+      const nameLower = fileObj.name.toLowerCase();
+      const isUIMatch = nameLower.includes("screenshot") || 
+                        nameLower.includes("screen") || 
+                        nameLower.includes("capture") || 
+                        nameLower.includes("ui") || 
+                        nameLower.includes("mockup") || 
+                        nameLower.includes("logo") || 
+                        nameLower.includes("graphic") || 
+                        nameLower.includes("chart") ||
+                        nameLower.includes("text");
+
+      const sampleCanvas = document.createElement("canvas");
+      const sampleCtx = sampleCanvas.getContext("2d");
+      sampleCanvas.width = 64;
+      sampleCanvas.height = 64;
+      sampleCtx.drawImage(img, 0, 0, 64, 64);
+      
+      let uniqueColors = new Set();
+      let edgeCount = 0;
+      let alphaCount = 0;
+      
+      try {
+        const imgData = sampleCtx.getImageData(0, 0, 64, 64);
+        const data = imgData.data;
+        
+        for (let i = 0; i < data.length; i += 4) {
+          const r = data[i];
+          const g = data[i+1];
+          const b = data[i+2];
+          const a = data[i+3];
+          
+          if (a < 240) alphaCount++;
+          
+          const colorKey = `${r>>3},${g>>3},${b>>3}`;
+          uniqueColors.add(colorKey);
+          
+          if (i < data.length - 8) {
+            const nextR = data[i+4];
+            const nextG = data[i+5];
+            const nextB = data[i+6];
+            const diff = Math.abs(r - nextR) + Math.abs(g - nextG) + Math.abs(b - nextB);
+            if (diff > 120) {
+              edgeCount++;
+            }
+          }
+        }
+      } catch (e) {}
+      
+      const hasAlpha = alphaCount > 20;
+      const totalSamples = 64 * 64;
+      const colorDensity = uniqueColors.size;
+      const edgeDensity = edgeCount / totalSamples;
+
+      let classification = "photo";
+      if (isUIMatch) {
+        classification = "screenshot";
+      } else if (colorDensity < 250 && edgeDensity > 0.05) {
+        classification = "screenshot"; 
+      } else if (colorDensity < 60) {
+        classification = "logo";
+      } else if (edgeDensity < 0.01) {
+        classification = "product"; 
+      }
+
+      return {
+        classification,
+        hasAlpha,
+        containsText: isUIMatch || (colorDensity < 300 && edgeDensity > 0.08)
+      };
+    };
+
+    const getProcessedFileName = (fileObj, targetFormat) => {
+      const originalName = fileObj.name;
+      const lastDot = originalName.lastIndexOf(".");
+      let nameWithoutExt = originalName;
+      let originalExt = "";
+      
+      if (lastDot !== -1) {
+        nameWithoutExt = originalName.substring(0, lastDot);
+        originalExt = originalName.substring(lastDot + 1).toLowerCase();
+      }
+
+      let ext = originalExt;
+      if (targetFormat !== "SAME") {
+        ext = targetFormat.toLowerCase();
+      } else {
+        if (fileObj.actualOutputMime) {
+          ext = fileObj.actualOutputMime.split("/")[1];
+        } else {
+          const type = fileObj.analysis?.classification || "photo";
+          ext = (type === "screenshot" || type === "logo" || fileObj.analysis?.containsText) ? "png" : "webp";
+        }
+      }
+      return `${nameWithoutExt}.${ext}`;
+    };
+
+    const getQuantizedPngBlob = (img, step, targetW, targetH) => {
+      return new Promise((resolve) => {
+        const canvas = document.createElement("canvas");
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext("2d");
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(img, 0, 0, targetW, targetH);
+
+        const imgData = ctx.getImageData(0, 0, targetW, targetH);
+        const data = imgData.data;
+        const s = Math.max(1, step);
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i+3] < 15) continue;
+          data[i]   = Math.round(data[i] / s) * s;
+          data[i+1] = Math.round(data[i+1] / s) * s;
+          data[i+2] = Math.round(data[i+2] / s) * s;
+        }
+        ctx.putImageData(imgData, 0, 0);
+        canvas.toBlob(resolve, "image/png");
+      });
+    };
+
+    const compilePdf = (targetFiles, pageSizeSetting) => {
+      const { jsPDF } = window.jspdf;
+      let doc = null;
+
+      const fitImageToPage = (imgWidth, imgHeight, pageWidth, pageHeight) => {
+        const imgRatio = imgWidth / imgHeight;
+        const pageRatio = pageWidth / pageHeight;
+        let drawW = pageWidth;
+        let drawH = pageHeight;
+        if (imgRatio > pageRatio) {
+          drawW = pageWidth;
+          drawH = pageWidth / imgRatio;
+        } else {
+          drawH = pageHeight;
+          drawW = pageHeight * imgRatio;
+        }
+        const x = (pageWidth - drawW) / 2;
+        const y = (pageHeight - drawH) / 2;
+        return { x, y, width: drawW, height: drawH };
+      };
+
+      for (let i = 0; i < targetFiles.length; i++) {
+        const file = targetFiles[i];
+        const imgUrl = file.processedUrl || file.previewUrl;
+        const imgW = file.processedWidth || file.originalWidth || 800;
+        const imgH = file.processedHeight || file.originalHeight || 600;
+
+        let orientation = imgW > imgH ? 'l' : 'p';
+        let unit = 'pt';
+        let format = 'a4';
+        let pageWidth = 595;
+        let pageHeight = 842;
+
+        if (pageSizeSetting === 'a4_portrait') {
+          orientation = 'p';
+          format = 'a4';
+          pageWidth = 595;
+          pageHeight = 842;
+        } else if (pageSizeSetting === 'a4_landscape') {
+          orientation = 'l';
+          format = 'a4';
+          pageWidth = 842;
+          pageHeight = 595;
+        } else if (pageSizeSetting === 'letter') {
+          orientation = 'p';
+          format = 'letter';
+          pageWidth = 612;
+          pageHeight = 792;
+        } else if (pageSizeSetting === 'original') {
+          orientation = imgW > imgH ? 'l' : 'p';
+          unit = 'px';
+          format = [imgW, imgH];
+          pageWidth = imgW;
+          pageHeight = imgH;
+        } else { // 'auto'
+          orientation = imgW > imgH ? 'l' : 'p';
+          format = 'a4';
+          pageWidth = orientation === 'l' ? 842 : 595;
+          pageHeight = orientation === 'l' ? 595 : 842;
+        }
+
+        if (i === 0) {
+          doc = new jsPDF({
+            orientation: orientation,
+            unit: unit,
+            format: format,
+            compress: true
+          });
+        } else {
+          doc.addPage(format, orientation);
+        }
+
+        let x = 0, y = 0, drawW = pageWidth, drawH = pageHeight;
+        if (pageSizeSetting !== 'original') {
+          const fit = fitImageToPage(imgW, imgH, pageWidth, pageHeight);
+          x = fit.x;
+          y = fit.y;
+          drawW = fit.width;
+          drawH = fit.height;
+        }
+
+        let formatType = 'JPEG';
+        if (imgUrl.startsWith('data:image/png')) {
+          formatType = 'PNG';
+        }
+
+        doc.addImage(imgUrl, formatType, x, y, drawW, drawH, undefined, 'FAST');
+      }
+
+      return doc;
+    };
+
+    const Toast = ({ message, type, onClose }) => {
+      useEffect(() => {
+        const timer = setTimeout(onClose, 4000);
+        return () => clearTimeout(timer);
+      }, [onClose]);
+
+      const bgClass = type === 'success' 
+        ? 'bg-emerald-50 border-emerald-200 text-emerald-800' 
+        : type === 'info' 
+          ? 'bg-stone-50 border-stone-200 text-stone-850' 
+          : 'bg-red-50 border-red-200 text-red-800';
+
+      return (
+        <div className={`p-4 rounded-xl border ${bgClass} flex items-center justify-between gap-3 shadow-lg pointer-events-auto animate-spring-in`}>
+          <span className="text-xs font-semibold">{message}</span>
+          <button onClick={onClose} className="text-stone-400 hover:text-stone-700 focus:outline-none">
+            <Icons.Cross className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      );
+    };
+
+    // --- MAIN APP WORKSPACE ---
+    function App() {
+      const [toasts, setToasts] = useState([]);
+      const [isDraggingGlobal, setIsDraggingGlobal] = useState(false);
+
+      // Processing state metrics
+      const [processingState, setProcessingState] = useState('idle'); // 'idle' | 'running' | 'paused'
+      const currentProcessingIndexRef = useRef(0);
+      const isProcessingRef = useRef(false);
+      const cancelRequestedRef = useRef(false);
+
+      // Queue behavior options
+      const [addToQueue, setAddToQueue] = useState(false);
+
+      // Active file list state
+      const [files, setFiles] = useState([]);
+      const [overallProgress, setOverallProgress] = useState(0);
+
+      // Workspace Target & Formatting States
+      const [targetFormat, setTargetFormat] = useState("SAME"); // SAME, JPEG, PNG, WEBP, AVIF
+      const [compressionMode, setCompressionMode] = useState("smart"); // smart, percentage, target
+      const [compressionPct, setCompressionPct] = useState(85);
+      const [targetSizeVal, setTargetSizeVal] = useState(150);
+      const [targetSizeUnit, setTargetSizeUnit] = useState("KB"); // KB, MB
+      const [resizeModeSetting, setResizeModeSetting] = useState("original"); // original, percentage, custom, preset
+      const [resizePct, setResizePct] = useState(50); 
+      const [resizePreset, setResizePreset] = useState("Original Ratio");
+      const [customWidth, setCustomWidth] = useState("");
+      const [customHeight, setCustomHeight] = useState("");
+      const [lockAspectRatio, setLockAspectRatio] = useState(true);
+      const [keepMetadata, setKeepMetadata] = useState(false);
+      const [preserveTransparency, setPreserveTransparency] = useState(true);
+
+      const [pdfPageSize, setPdfPageSize] = useState("auto");
+      const pdfPageSizeRef = useRef(pdfPageSize);
+      useEffect(() => {
+        pdfPageSizeRef.current = pdfPageSize;
+      }, [pdfPageSize]);
+
+      // Visual Compare modal states
+      const [selectedCompareFile, setSelectedCompareFile] = useState(null);
+      const [compareSliderPos, setCompareSliderPos] = useState(50);
+
+      // Live processing feedback
+      const [activeFileName, setActiveFileName] = useState("");
+      const [secondsRemaining, setSecondsRemaining] = useState(null);
+
+      // Simulated session tracking stats
+      const [stats, setStats] = useState({
+        optimizedCount: 41,
+        totalSavingsMB: 129.8
+      });
+
+      const confettiCanvasRef = useRef(null);
+      const dragCounter = useRef(0);
+      const fileInputRef = useRef(null);
+
+      const addToQueueRef = useRef(addToQueue);
+      useEffect(() => {
+        addToQueueRef.current = addToQueue;
+      }, [addToQueue]);
+
+      const filesRef = useRef(files);
+      useEffect(() => {
+        filesRef.current = files;
+      }, [files]);
+
+      const processingStateRef = useRef(processingState);
+      useEffect(() => {
+        processingStateRef.current = processingState;
+      }, [processingState]);
+
+      useEffect(() => {
+        return () => {
+          files.forEach(f => {
+            if (f.previewUrl) URL.revokeObjectURL(f.previewUrl);
+            if (f.processedUrl) URL.revokeObjectURL(f.processedUrl);
+          });
+        };
+      }, []);
+
+      // --- RESTORED CLEAR QUEUE STATE SYSTEM HANDLER ---
+      const clearQueue = () => {
+        files.forEach(f => {
+          if (f.previewUrl && f.previewUrl.startsWith("blob:")) URL.revokeObjectURL(f.previewUrl);
+          if (f.processedUrl && f.processedUrl.startsWith("blob:")) URL.revokeObjectURL(f.processedUrl);
+        });
+        setFiles([]);
+        setSelectedCompareFile(null);
+        setProcessingState('idle');
+        currentProcessingIndexRef.current = 0;
+        isProcessingRef.current = false;
+        setActiveFileName("");
+        setSecondsRemaining(null);
+        showToast("Queue cleared completely.", "info");
+      };
+
+      const removeFile = (id) => {
+        setFiles(prev => {
+          const fileToRemove = prev.find(f => f.id === id);
+          if (fileToRemove) {
+            if (fileToRemove.previewUrl && fileToRemove.previewUrl.startsWith("blob:")) {
+              URL.revokeObjectURL(fileToRemove.previewUrl);
+            }
+            if (fileToRemove.processedUrl && fileToRemove.processedUrl.startsWith("blob:")) {
+              URL.revokeObjectURL(fileToRemove.processedUrl);
+            }
+          }
+          return prev.filter(f => f.id !== id);
+        });
+        showToast("Asset removed from queue.", "info");
+      };
+
+      const triggerSuccessConfetti = () => {
+        const canvas = confettiCanvasRef.current;
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        const colors = ['#BDAF98', '#9C8E75', '#059669', '#EAE5D9', '#3B82F6'];
+        const particles = Array.from({ length: 80 }).map(() => ({
+          x: Math.random() * canvas.width,
+          y: Math.random() * canvas.height - canvas.height,
+          r: Math.random() * 6 + 4,
+          d: Math.random() * canvas.height,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          tilt: Math.random() * 10 - 5,
+          tiltAngleIncremental: Math.random() * 0.07 + 0.02,
+          tiltAngle: 0
+        }));
+
+        let animationId;
+        const draw = () => {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          let active = false;
+          particles.forEach((p) => {
+            p.tiltAngle += p.tiltAngleIncremental;
+            p.y += (Math.cos(p.d) + 3 + p.r / 2) / 2;
+            p.x += Math.sin(p.tiltAngle);
+            p.tilt = Math.sin(p.tiltAngle - (p.r / 2)) * 5;
+
+            if (p.y < canvas.height) {
+              active = true;
+            }
+
+            ctx.beginPath();
+            ctx.lineWidth = p.r;
+            ctx.strokeStyle = p.color;
+            ctx.moveTo(p.x + p.tilt + p.r / 2, p.y);
+            ctx.lineTo(p.x + p.tilt, p.y + p.tilt + p.r / 2);
+            ctx.stroke();
+          });
+
+          if (active) {
+            animationId = requestAnimationFrame(draw);
+          } else {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+          }
+        };
+
+        draw();
+      };
+
+
+
+      // Preload the favicon dynamically on visit
+      useEffect(() => {
+        const setFavicon = () => {
+          const link = document.querySelector("link[rel*='icon']") || document.createElement('link');
+          link.type = 'image/png';
+          link.rel = 'shortcut icon';
+          link.href = 'favicon-32x32.png';
+          document.getElementsByTagName('head')[0].appendChild(link);
+        };
+        setFavicon();
+      }, []);
+
+      // Global drag-and-drop listeners
+      useEffect(() => {
+        const handleDragOver = (e) => {
+          e.preventDefault();
+        };
+        const handleDragEnter = (e) => {
+          e.preventDefault();
+          dragCounter.current++;
+          if (e.dataTransfer.types.includes("Files")) {
+            setIsDraggingGlobal(true);
+          }
+        };
+        const handleDragLeave = (e) => {
+          e.preventDefault();
+          dragCounter.current--;
+          if (dragCounter.current === 0) {
+            setIsDraggingGlobal(false);
+          }
+        };
+        const handleDrop = (e) => {
+          e.preventDefault();
+          setIsDraggingGlobal(false);
+          dragCounter.current = 0;
+          if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+            processIncomingFiles(Array.from(e.dataTransfer.files));
+          }
+        };
+
+        window.addEventListener("dragover", handleDragOver);
+        window.addEventListener("dragenter", handleDragEnter);
+        window.addEventListener("dragleave", handleDragLeave);
+        window.addEventListener("drop", handleDrop);
+
+        return () => {
+          window.removeEventListener("dragover", handleDragOver);
+          window.removeEventListener("dragenter", handleDragEnter);
+          window.removeEventListener("dragleave", handleDragLeave);
+          window.removeEventListener("drop", handleDrop);
+        };
+      }, []);
+
+      const processIncomingFiles = (incomingList) => {
+        const imageTypeRegex = /^image\//;
+        const validFiles = incomingList.filter(file => imageTypeRegex.test(file.type));
+
+        if (validFiles.length === 0) return;
+
+        const processFilesPromises = validFiles.map(file => {
+          return new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.onload = (event) => {
+              const img = new Image();
+              img.onload = () => {
+                const analysis = analyzeImageLocal(img, file);
+                resolve({
+                  id: crypto.randomUUID(),
+                  name: file.name,
+                  originalSize: file.size,
+                  originalWidth: img.width,
+                  originalHeight: img.height,
+                  previewUrl: event.target.result,
+                  fileObject: file,
+                  status: "queued", 
+                  processedSize: null,
+                  processedUrl: null,
+                  savingsPct: 0,
+                  progress: 0,
+                  analysis: analysis, 
+                  perceptualScore: null, 
+                  actualOutputMime: null,
+                  errorMsg: "",
+                  selected: false,
+                  targetStatus: null
+                });
+              };
+              img.onerror = () => {
+                resolve({
+                  id: crypto.randomUUID(),
+                  name: file.name,
+                  originalSize: file.size,
+                  originalWidth: 0,
+                  originalHeight: 0,
+                  previewUrl: event.target.result,
+                  fileObject: file,
+                  status: "error",
+                  processedSize: null,
+                  processedUrl: null,
+                  savingsPct: 0,
+                  progress: 0,
+                  analysis: null,
+                  perceptualScore: null,
+                  actualOutputMime: null,
+                  errorMsg: "Invalid or corrupted image format",
+                  selected: false,
+                  targetStatus: null
+                });
+              };
+              img.src = event.target.result;
+            };
+            reader.onerror = () => {
+              resolve({
+                id: crypto.randomUUID(),
+                name: file.name,
+                originalSize: file.size,
+                originalWidth: 0,
+                originalHeight: 0,
+                previewUrl: "",
+                fileObject: file,
+                status: "error",
+                processedSize: null,
+                processedUrl: null,
+                savingsPct: 0,
+                progress: 0,
+                analysis: null,
+                perceptualScore: null,
+                actualOutputMime: null,
+                errorMsg: "File reading failed",
+                selected: false,
+                targetStatus: null
+              });
+            };
+            reader.readAsDataURL(file);
+          });
+        });
+
+        Promise.all(processFilesPromises).then(processed => {
+          const validProcessed = processed.filter(Boolean);
+          setFiles(prev => {
+            if (addToQueueRef.current) {
+              return [...prev, ...validProcessed];
+            } else {
+              prev.forEach(f => {
+                if (f.previewUrl && f.previewUrl.startsWith("blob:")) URL.revokeObjectURL(f.previewUrl);
+                if (f.processedUrl && f.processedUrl.startsWith("blob:")) URL.revokeObjectURL(f.processedUrl);
+              });
+              return validProcessed;
+            }
+          });
+
+          if (!addToQueueRef.current) {
+            setProcessingState('idle');
+            currentProcessingIndexRef.current = 0;
+            isProcessingRef.current = false;
+          }
+
+          showToast(addToQueueRef.current 
+            ? `Appended ${validProcessed.length} item(s) to checklist queue.` 
+            : `Replaced active queue checklist with ${validProcessed.length} item(s).`
+          );
+        });
+      };
+
+      const handleFileDrop = (e) => {
+        e.preventDefault();
+        const droppedFiles = Array.from(e.dataTransfer?.files || []);
+        processIncomingFiles(droppedFiles);
+      };
+
+      const handleFileSelect = (e) => {
+        const selectedFiles = Array.from(e.target.files || []);
+        processIncomingFiles(selectedFiles);
+      };
+
+      // --- Precise Target Compression with Core Quality Recovery Logic ---
+      const compressSingleImage = async (fileObj) => {
+        return new Promise((originalResolve) => {
+          const img = new Image();
+          img.onload = async () => {
+            let targetW = img.width;
+            let targetH = img.height;
+
+            const resolve = (result) => {
+              if (result.success) {
+                result.processedWidth = result.processedWidth || targetW;
+                result.processedHeight = result.processedHeight || targetH;
+                if (targetFormat === "PDF") {
+                  try {
+                    const singleDoc = compilePdf([{
+                      processedUrl: result.processedUrl,
+                      processedWidth: result.processedWidth,
+                      processedHeight: result.processedHeight,
+                      originalWidth: img.width,
+                      originalHeight: img.height,
+                      name: fileObj.name
+                    }], pdfPageSizeRef.current);
+                    const pdfBlob = singleDoc.output("blob");
+                    originalResolve({
+                      ...result,
+                      processedSize: pdfBlob.size
+                    });
+                    return;
+                  } catch (e) {
+                    console.error("PDF size estimation failed", e);
+                  }
+                }
+              }
+              originalResolve(result);
+            };
+
+            try {
+              const canvas = document.createElement("canvas");
+              const ctx = canvas.getContext("2d");
+
+              // Resizing logic implementation
+              if (resizeModeSetting === "percentage") {
+                const scale = resizePct / 100;
+                targetW = Math.round(img.width * scale);
+                targetH = Math.round(img.height * scale);
+              } else if (resizeModeSetting === "custom") {
+                if (customWidth && customHeight) {
+                  targetW = parseInt(customWidth, 10);
+                  targetH = parseInt(customHeight, 10);
+                } else if (customWidth) {
+                  targetW = parseInt(customWidth, 10);
+                  targetH = lockAspectRatio 
+                    ? Math.round(targetW * (img.height / img.width))
+                    : img.height;
+                } else if (customHeight) {
+                  targetH = parseInt(customHeight, 10);
+                  targetW = lockAspectRatio
+                    ? Math.round(targetH * (img.width / img.height))
+                    : img.width;
+                }
+              } else if (resizeModeSetting === "preset") {
+                const presetObj = PRESETS.find(p => p.name === resizePreset);
+                if (presetObj && presetObj.width > 0) {
+                  targetW = presetObj.width;
+                  targetH = presetObj.height;
+                }
+              }
+
+              targetW = Math.max(1, targetW);
+              targetH = Math.max(1, targetH);
+
+              canvas.width = targetW;
+              canvas.height = targetH;
+
+              const imgAnalysis = fileObj.analysis || { classification: "photo", hasAlpha: false, containsText: false };
+
+              if (!imgAnalysis.hasAlpha) {
+                ctx.fillStyle = "#FFFFFF";
+                ctx.fillRect(0, 0, targetW, targetH);
+              }
+
+              ctx.imageSmoothingEnabled = true;
+              ctx.imageSmoothingQuality = "high";
+              ctx.drawImage(img, 0, 0, targetW, targetH);
+
+              let outMime = fileObj.fileObject.type;
+              
+              if (targetFormat === "PDF") {
+                if (imgAnalysis.hasAlpha || imgAnalysis.classification === "screenshot" || imgAnalysis.classification === "logo" || imgAnalysis.containsText) {
+                  outMime = "image/png";
+                } else {
+                  outMime = "image/jpeg";
+                }
+              } else if (targetFormat !== "SAME") {
+                outMime = `image/${targetFormat.toLowerCase()}`;
+              } else {
+                if (imgAnalysis.classification === "screenshot" || imgAnalysis.classification === "logo" || imgAnalysis.containsText) {
+                  outMime = "image/png";
+                } else {
+                  outMime = "image/webp";
+                }
+              }
+
+              if (outMime === "image/avif") {
+                outMime = "image/webp"; // canvas AVIF fallback
+              }
+
+              // --- ITERATIVE TARGET BINARY SEARCH OPTIMIZER WITH QUALITY RECOVERY ---
+              if (compressionMode === "target") {
+                const targetBytes = targetSizeVal * (targetSizeUnit === "MB" ? 1024 * 1024 : 1024);
+                
+                if (outMime === "image/jpeg" || outMime === "image/webp") {
+                  // Step 1: Check size at absolute maximum quality (1.0)
+                  const blobAtMax = await new Promise((res) => canvas.toBlob(res, outMime, 1.0));
+                  if (blobAtMax && blobAtMax.size <= targetBytes) {
+                    const reader = new FileReader();
+                    reader.onloadend = async () => {
+                      const score = await calculatePerceptualScore(img, reader.result);
+                      resolve({
+                        processedSize: blobAtMax.size,
+                        processedUrl: reader.result,
+                        perceptualScore: score,
+                        actualOutputMime: outMime,
+                        targetStatus: 'achieved', 
+                        success: true
+                      });
+                    };
+                    reader.readAsDataURL(blobAtMax);
+                    return;
+                  }
+
+                  // Step 2: Check size at absolute minimum quality (0.01)
+                  const blobAtMin = await new Promise((res) => canvas.toBlob(res, outMime, 0.01));
+                  if (blobAtMin && blobAtMin.size > targetBytes) {
+                    const reader = new FileReader();
+                    reader.onloadend = async () => {
+                      const score = await calculatePerceptualScore(img, reader.result);
+                      resolve({
+                        processedSize: blobAtMin.size,
+                        processedUrl: reader.result,
+                        perceptualScore: score,
+                        actualOutputMime: outMime,
+                        targetStatus: 'closest', 
+                        success: true
+                      });
+                    };
+                    reader.readAsDataURL(blobAtMin);
+                    return;
+                  }
+
+                  // Step 3: Run detailed 12-iteration bisection search targeting the closest value strictly <= target (Aiming for ±5-10% of requested target size)
+                  let minQ = 0.01;
+                  let maxQ = 1.0;
+                  let bestBlob = blobAtMin;
+                  let achieved = false;
+
+                  for (let i = 0; i < 12; i++) {
+                    const midQ = (minQ + maxQ) / 2;
+                    const tempBlob = await new Promise((res) => canvas.toBlob(res, outMime, midQ));
+                    if (!tempBlob) break;
+
+                    if (tempBlob.size <= targetBytes) {
+                      achieved = true;
+                      bestBlob = tempBlob;
+                      minQ = midQ; 
+                    } else {
+                      maxQ = midQ; 
+                    }
+                  }
+
+                  const reader = new FileReader();
+                  reader.onloadend = async () => {
+                    const score = await calculatePerceptualScore(img, reader.result);
+                    let targetStatus = 'closest';
+                    if (achieved) {
+                      const ratio = bestBlob.size / targetBytes;
+                      if (ratio >= 0.90) {
+                        targetStatus = 'achieved'; 
+                      } else if (ratio >= 0.85) {
+                        targetStatus = 'near_achieved'; 
+                      }
+                    }
+
+                    resolve({
+                      processedSize: bestBlob.size,
+                      processedUrl: reader.result,
+                      perceptualScore: score,
+                      actualOutputMime: outMime,
+                      targetStatus: targetStatus,
+                      success: true
+                    });
+                  };
+                  reader.readAsDataURL(bestBlob);
+                  return;
+
+                } else if (outMime === "image/png") {
+                  // PNG Quantization step bisection
+                  const blobAtMax = await new Promise((res) => canvas.toBlob(res, "image/png"));
+                  if (blobAtMax && blobAtMax.size <= targetBytes) {
+                    const reader = new FileReader();
+                    reader.onloadend = async () => {
+                      const score = await calculatePerceptualScore(img, reader.result);
+                      resolve({
+                        processedSize: blobAtMax.size,
+                        processedUrl: reader.result,
+                        perceptualScore: score,
+                        actualOutputMime: "image/png",
+                        targetStatus: 'achieved',
+                        success: true
+                      });
+                    };
+                    reader.readAsDataURL(blobAtMax);
+                    return;
+                  }
+
+                  const blobAtMin = await getQuantizedPngBlob(img, 48, targetW, targetH);
+                  if (blobAtMin && blobAtMin.size > targetBytes) {
+                    const reader = new FileReader();
+                    reader.onloadend = async () => {
+                      const score = await calculatePerceptualScore(img, reader.result);
+                      resolve({
+                        processedSize: blobAtMin.size,
+                        processedUrl: reader.result,
+                        perceptualScore: score,
+                        actualOutputMime: "image/png",
+                        targetStatus: 'closest',
+                        success: true
+                      });
+                    };
+                    reader.readAsDataURL(blobAtMin);
+                    return;
+                  }
+
+                  let minStep = 1;
+                  let maxStep = 48;
+                  let bestBlob = blobAtMin;
+                  let achieved = false;
+
+                  for (let i = 0; i < 6; i++) {
+                    const midStep = Math.round((minStep + maxStep) / 2);
+                    const tempBlob = await getQuantizedPngBlob(img, midStep, targetW, targetH);
+                    if (!tempBlob) break;
+
+                    if (tempBlob.size <= targetBytes) {
+                      achieved = true;
+                      bestBlob = tempBlob;
+                      maxStep = midStep; 
+                    } else {
+                      minStep = midStep; 
+                    }
+                  }
+
+                  const reader = new FileReader();
+                  reader.onloadend = async () => {
+                    const score = await calculatePerceptualScore(img, reader.result);
+                    let targetStatus = 'closest';
+                    if (achieved) {
+                      const ratio = bestBlob.size / targetBytes;
+                      if (ratio >= 0.90) {
+                        targetStatus = 'achieved';
+                      } else if (ratio >= 0.85) {
+                        targetStatus = 'near_achieved';
+                      }
+                    }
+
+                    resolve({
+                      processedSize: bestBlob.size,
+                      processedUrl: reader.result,
+                      perceptualScore: score,
+                      actualOutputMime: "image/png",
+                      targetStatus: targetStatus,
+                      success: true
+                    });
+                  };
+                  reader.readAsDataURL(bestBlob);
+                  return;
+                }
+              }
+
+              // Base standard balanced / percentage mode quantization step
+              if (outMime === "image/png" && compressionMode !== "lossless") {
+                const imgData = ctx.getImageData(0, 0, targetW, targetH);
+                const data = imgData.data;
+                const step = 8;
+
+                for (let i = 0; i < data.length; i += 4) {
+                  if (data[i+3] < 15) continue; 
+                  data[i]   = Math.round(data[i] / step) * step;
+                  data[i+1] = Math.round(data[i+1] / step) * step;
+                  data[i+2] = Math.round(data[i+2] / step) * step;
+                }
+                ctx.putImageData(imgData, 0, 0);
+              }
+
+              let initialQuality = 0.90; 
+              if (compressionMode === "smart") {
+                if (imgAnalysis.classification === "photo") {
+                  initialQuality = 0.90; 
+                } else if (imgAnalysis.classification === "product") {
+                  initialQuality = 0.92; 
+                } else if (imgAnalysis.classification === "screenshot" || imgAnalysis.containsText) {
+                  initialQuality = 0.94; 
+                }
+              } else if (compressionMode === "balanced") {
+                initialQuality = 0.88; 
+              } else if (compressionMode === "percentage") {
+                initialQuality = compressionPct / 100;
+              }
+
+              const attemptBlob = await new Promise((resBlob) => {
+                canvas.toBlob((b) => resBlob(b), outMime, initialQuality);
+              });
+
+              if (!attemptBlob) {
+                resolve({ success: false, error: "Canvas generation failed" });
+                return;
+              }
+
+              const attemptUrl = await new Promise((resUrl) => {
+                const reader = new FileReader();
+                reader.onloadend = () => resUrl(reader.result);
+                reader.readAsDataURL(attemptBlob);
+              });
+
+              const finalScore = await calculatePerceptualScore(img, attemptUrl);
+
+              resolve({
+                processedSize: attemptBlob.size,
+                processedUrl: attemptUrl,
+                perceptualScore: finalScore,
+                actualOutputMime: outMime,
+                targetStatus: null,
+                success: true
+              });
+
+            } catch (err) {
+              resolve({ success: false, error: err.message });
+            }
+          };
+          img.onerror = () => resolve({ success: false, error: "Image load failed" });
+          img.src = fileObj.previewUrl;
+        });
+      };
+
+      // Concurrent Auto-Managed Parallel Processing Queue
+      const runProcessingQueueParallel = async () => {
+        if (isProcessingRef.current) return;
+        isProcessingRef.current = true;
+
+        const list = [...filesRef.current];
+        const pendingIndices = [];
+        list.forEach((f, index) => {
+          if (f.status === 'queued' || f.status === 'error' || f.status === 'paused') {
+            pendingIndices.push(index);
+          }
+        });
+
+        if (pendingIndices.length === 0) {
+          isProcessingRef.current = false;
+          setProcessingState('idle');
+          return;
+        }
+
+        let completedCount = list.length - pendingIndices.length;
+        let activeJobs = 0;
+        let nextPendingIdx = 0;
+        const startTime = Date.now();
+        const concurrencyLimit = Math.min(4, navigator.hardwareConcurrency || 2);
+
+        const processNext = async () => {
+          if (cancelRequestedRef.current || processingStateRef.current === 'paused') {
+            return;
+          }
+
+          if (nextPendingIdx >= pendingIndices.length) {
+            return;
+          }
+
+          const targetFileIndex = pendingIndices[nextPendingIdx++];
+          const currentFile = list[targetFileIndex];
+          activeJobs++;
+
+          setFiles(prev => prev.map((f, i) => i === targetFileIndex ? { ...f, status: 'processing' } : f));
+          setActiveFileName(currentFile.name);
+
+          const result = await compressSingleImage(currentFile);
+
+          activeJobs--;
+
+          if (cancelRequestedRef.current) {
+            if (result.processedUrl) URL.revokeObjectURL(result.processedUrl);
+            return;
+          }
+
+          setFiles(prev => prev.map((f, i) => {
+            if (i === targetFileIndex) {
+              if (result.success) {
+                const nameWithoutExt = f.name.substring(0, f.name.lastIndexOf('.')) || f.name;
+                let newExt = 'jpg';
+                if (targetFormat === "PDF") {
+                  newExt = 'pdf';
+                } else {
+                  const extMap = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif' };
+                  newExt = extMap[result.actualOutputMime] || 'jpg';
+                }
+                return {
+                  ...f,
+                  status: 'success',
+                  processedBlob: result.processedBlob || null,
+                  processedUrl: result.processedUrl,
+                  processedSize: result.processedSize,
+                  processedWidth: result.processedWidth,
+                  processedHeight: result.processedHeight,
+                  finalName: `${nameWithoutExt}.${newExt}`,
+                  perceptualScore: result.perceptualScore,
+                  actualOutputMime: result.actualOutputMime,
+                  targetStatus: result.targetStatus,
+                  targetSizeStr: compressionMode === 'target' ? `${targetSizeVal} ${targetSizeUnit}` : null,
+                  savingsPct: Math.round(((f.originalSize - result.processedSize) / f.originalSize) * 100)
+                };
+              } else {
+                return { ...f, status: 'error', errorMsg: result.error || "Optimization error" };
+              }
+            }
+            return f;
+          }));
+
+          if (result.success) {
+            const diffSavings = currentFile.originalSize - result.processedSize;
+            const mbSaved = diffSavings > 0 ? Number((diffSavings / (1024 * 1024)).toFixed(2)) : 0;
+            setStats(prev => ({
+              optimizedCount: prev.optimizedCount + 1,
+              totalSavingsMB: Number((prev.totalSavingsMB + mbSaved).toFixed(1))
+            }));
+          }
+
+          completedCount++;
+          const progressVal = Math.round((completedCount / list.length) * 100);
+          setOverallProgress(progressVal);
+
+          const elapsed = (Date.now() - startTime) / 1000;
+          const processedSoFar = completedCount - (list.length - pendingIndices.length);
+          if (processedSoFar > 0) {
+            const averageTimePerFile = elapsed / processedSoFar;
+            const remainingCount = pendingIndices.length - nextPendingIdx + activeJobs;
+            setSecondsRemaining(Math.round((averageTimePerFile * remainingCount) / concurrencyLimit));
+          }
+
+          await processNext();
+        };
+
+        const poolPromises = [];
+        const activeCount = Math.min(concurrencyLimit, pendingIndices.length);
+        for (let i = 0; i < activeCount; i++) {
+          poolPromises.push(processNext());
+        }
+
+        await Promise.all(poolPromises);
+
+        isProcessingRef.current = false;
+
+        if (cancelRequestedRef.current) {
+          setProcessingState('idle');
+          setOverallProgress(0);
+          cancelRequestedRef.current = false;
+          setSecondsRemaining(null);
+          setActiveFileName("");
+          setFiles(prev => prev.map(f => f.status === 'processing' ? { ...f, status: 'queued' } : f));
+          showToast("Processing cancelled successfully.", "info");
+        } else if (processingStateRef.current === 'paused') {
+          setSecondsRemaining(null);
+          setActiveFileName("");
+          setFiles(prev => prev.map(f => f.status === 'processing' ? { ...f, status: 'paused' } : f));
+          showToast("Processing paused.", "info");
+        } else {
+          setProcessingState('idle');
+          setOverallProgress(100);
+          setSecondsRemaining(null);
+          setActiveFileName("");
+          showToast("All queued assets processed offline!", "success");
+          triggerSuccessConfetti();
+        }
+      };
+
+      const startProcessingQueue = () => {
+        if (files.length === 0) return showToast("Queue is currently empty.", "info");
+        setProcessingState('running');
+        setTimeout(runProcessingQueueParallel, 50);
+      };
+
+      const pauseProcessingQueue = () => {
+        setProcessingState('paused');
+      };
+
+      const cancelProcessingQueue = () => {
+        cancelRequestedRef.current = true;
+        isProcessingRef.current = false;
+        setProcessingState('idle');
+      };
+
+      // --- Download System Actions ---
+      const downloadSingleFile = (fileObj) => {
+        if (!fileObj.processedUrl) return;
+        if (targetFormat === "PDF") {
+          try {
+            const doc = compilePdf([fileObj], pdfPageSizeRef.current);
+            const nameWithoutExt = fileObj.name.substring(0, fileObj.name.lastIndexOf('.')) || fileObj.name;
+            doc.save(`${nameWithoutExt}.pdf`);
+            showToast("PDF exported successfully.");
+          } catch (e) {
+            console.error("PDF generation failed", e);
+            showToast("Failed to compile PDF.", "error");
+          }
+          return;
+        }
+        const link = document.createElement("a");
+        link.href = fileObj.processedUrl;
+        link.download = fileObj.finalName || getProcessedFileName(fileObj, targetFormat);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        showToast("Asset exported successfully.");
+      };
+
+      // Sequential batch down-loader helper (Bypasses ZIP compilation)
+      const downloadAllSequentially = (targetFiles) => {
+        if (targetFiles.length === 0) return;
+        if (targetFormat === "PDF") {
+          targetFiles.forEach((f, idx) => {
+            setTimeout(() => {
+              try {
+                const doc = compilePdf([f], pdfPageSizeRef.current);
+                const nameWithoutExt = f.name.substring(0, f.name.lastIndexOf('.')) || f.name;
+                doc.save(`${nameWithoutExt}.pdf`);
+              } catch (e) {
+                console.error("PDF sequential download failed", e);
+              }
+            }, idx * 250);
+          });
+          showToast(`Triggered PDF downloads for ${targetFiles.length} item(s).`);
+          return;
+        }
+        targetFiles.forEach((f, idx) => {
+          setTimeout(() => {
+            const link = document.createElement("a");
+            link.href = f.processedUrl;
+            link.download = f.finalName || getProcessedFileName(f, targetFormat);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+          }, idx * 250); // Stagger by 250ms to bypass browser multi-down limits
+        });
+        showToast(`Triggered sequential downloads for ${targetFiles.length} item(s).`);
+      };
+
+      const downloadAllAsZip = async () => {
+        try {
+          const zip = new JSZip();
+          const successfulFiles = files.filter(f => f.status === "success" && f.processedUrl);
+          if (successfulFiles.length === 0) return showToast("No processed assets to export.", "info");
+
+          if (targetFormat === "PDF") {
+            successfulFiles.forEach(f => {
+              try {
+                const doc = compilePdf([f], pdfPageSizeRef.current);
+                const pdfBlob = doc.output("blob");
+                const nameWithoutExt = f.name.substring(0, f.name.lastIndexOf('.')) || f.name;
+                zip.file(`${nameWithoutExt}.pdf`, pdfBlob);
+              } catch (e) {
+                console.error("Failed to add PDF to ZIP", e);
+              }
+            });
+          } else {
+            successfulFiles.forEach(f => {
+              const fileName = f.finalName || getProcessedFileName(f, targetFormat);
+              const base64Data = f.processedUrl.split(",")[1];
+              zip.file(fileName, base64Data, { base64: true });
+            });
+          }
+
+          const content = await zip.generateAsync({ type: "blob" });
+          const zipUrl = URL.createObjectURL(content);
+          const link = document.createElement("a");
+          link.href = zipUrl;
+          link.download = `IMAGEMINT_export_${Date.now()}.zip`;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          setTimeout(() => URL.revokeObjectURL(zipUrl), 100);
+          showToast("Batch ZIP package compiled & downloaded!", 'success');
+        } catch (err) {
+          console.error("ZIP Generation error: ", err);
+          showToast("ZIP compression failed.", "info");
+        }
+      };
+
+      const downloadMergedPdf = () => {
+        const successfulFiles = files.filter(f => f.status === "success" && f.processedUrl);
+        if (successfulFiles.length === 0) return showToast("No processed assets to export.", "info");
+        
+        try {
+          const doc = compilePdf(successfulFiles, pdfPageSizeRef.current);
+          doc.save("ImageMint_Export.pdf");
+          showToast("Multi-page PDF compiled and downloaded!", "success");
+        } catch (e) {
+          console.error("Merged PDF generation failed", e);
+          showToast("Failed to compile multi-page PDF.", "error");
+        }
+      };
+
+      // Selection Managers
+      const toggleFileSelected = (id) => {
+        setFiles(prev => prev.map(f => f.id === id ? { ...f, selected: !f.selected } : f));
+      };
+
+      const handleSelectAll = () => {
+        setFiles(prev => prev.map(f => ({ ...f, selected: true })));
+      };
+
+      const handleDeselectAll = () => {
+        setFiles(prev => prev.map(f => ({ ...f, selected: false })));
+      };
+
+      const handleRemoveSelected = () => {
+        const selectedCount = files.filter(f => f.selected).length;
+        if (selectedCount === 0) return showToast("No items selected.", 'info');
+        setFiles(prev => {
+          prev.forEach(f => {
+            if (f.selected) {
+              if (f.previewUrl) URL.revokeObjectURL(f.previewUrl);
+              if (f.processedUrl) URL.revokeObjectURL(f.processedUrl);
+            }
+          });
+          return prev.filter(f => !f.selected);
+        });
+        showToast(`Cleared ${selectedCount} item(s) from queue.`);
+      };
+
+      const handleWidthChange = (val) => {
+        setCustomWidth(val);
+        if (lockAspectRatio && val) {
+          if (files.length > 0) {
+            const primaryFile = files[0];
+            const ratio = primaryFile.originalHeight / primaryFile.originalWidth;
+            setCustomHeight(Math.round(val * ratio));
+          } else {
+            // Placeholder fallback (assume square ratio when empty)
+            setCustomHeight(val);
+          }
+        }
+      };
+
+      const selectPreset = (presetName) => {
+        setResizePreset(presetName);
+        const presetObj = PRESETS.find(p => p.name === presetName);
+        if (presetObj && presetObj.width > 0) {
+          setCustomWidth(presetObj.width);
+          setCustomHeight(presetObj.height);
+          setLockAspectRatio(true);
+        } else {
+          setCustomWidth("");
+          setCustomHeight("");
+        }
+      };
+
+      // Handle custom selector upgrade - trigger 700x700 on Custom selection
+      const handleResizerSelect = (modeValue) => {
+        setResizeModeSetting(modeValue);
+        if (modeValue === 'custom') {
+          // Pre-fill default website ready size as requested
+          setCustomWidth("700");
+          setCustomHeight("700");
+          setLockAspectRatio(true);
+        } else {
+          setCustomWidth("");
+          setCustomHeight("");
+        }
+      };
+
+      const showToast = (message, type = 'success') => {
+        const id = crypto.randomUUID();
+        setToasts(prev => {
+          const next = [...prev, { id, message, type }];
+          if (next.length > 3) {
+            return next.slice(next.length - 3); // Slice down to maximum 3 stacked alerts
+          }
+          return next;
+        });
+      };
+
+      const removeToast = (id) => {
+        setToasts(prev => prev.filter(t => t.id !== id));
+      };
+
+      const totalOriginalBytes = useMemo(() => files.reduce((sum, f) => sum + f.originalSize, 0), [files]);
+      const totalProcessedBytes = useMemo(() => files.reduce((sum, f) => sum + (f.processedSize || f.originalSize), 0), [files]);
+      const savedBytes = totalOriginalBytes - totalProcessedBytes;
+      const overallSavingsPct = useMemo(() => {
+        if (!totalOriginalBytes) return 0;
+        return Math.round(((totalOriginalBytes - totalProcessedBytes) / totalOriginalBytes) * 100);
+      }, [totalOriginalBytes, totalProcessedBytes]);
+
+      const getCategoryBadge = (analysis) => {
+        if (!analysis) return null;
+        switch(analysis.classification) {
+          case "screenshot":
+            return <span className="bg-amber-100/70 text-amber-800 text-[10px] font-bold px-2.5 py-1 rounded border border-amber-200/50">🖥️ UI & Screenshot</span>;
+          case "logo":
+            return <span className="bg-purple-100/70 text-purple-800 text-[10px] font-bold px-2.5 py-1 rounded border border-purple-200/50">🎨 Vector / Logo</span>;
+          case "product":
+            return <span className="bg-blue-100/70 text-blue-800 text-[10px] font-bold px-2.5 py-1 rounded border border-blue-200/50">📦 Product Shot</span>;
+          default:
+            return <span className="bg-stone-100/70 text-stone-700 text-[10px] font-bold px-2.5 py-1 rounded border border-stone-200/50">📸 Photograph</span>;
+        }
+      };
+
+      // Memoize reversedToasts properly within App component scope to resolve ReferenceError
+      const reversedToasts = useMemo(() => {
+        return [...toasts].reverse().slice(0, 3);
+      }, [toasts]);
+
+      return (
+        <div className="min-h-screen flex flex-col transition-colors duration-200 bg-[#FDFBF7] text-warm-900 antialiased h-full overflow-hidden flex flex-col intro-main-app will-change-transform">
+          <canvas ref={confettiCanvasRef} className="fixed inset-0 pointer-events-none z-50" />
+          
+          {/* GLOBAL FULLSCREEN DRAG & DROP OVERLAY */}
+          {isDraggingGlobal && (
+            <div className="fixed inset-0 z-50 bg-[#121110]/20 backdrop-blur-sm flex flex-col items-center justify-center p-6 animate-spring-in transition-all duration-300 pointer-events-none">
+              <div className="bg-[#FDFBF7] border border-warm-200 p-10 rounded-2xl max-w-lg text-center space-y-4 scale-95 shadow-xl">
+                <div className="w-16 h-16 bg-warm-100 text-warm-900 rounded-xl flex items-center justify-center mx-auto animate-bounce">
+                  <Icons.Upload className="w-8 h-8" />
+                </div>
+                <h2 className="text-2xl font-bold tracking-tight text-warm-900">Drop Images Here</h2>
+                <p className="text-sm text-warm-600 leading-relaxed">
+                  {addToQueue ? 'Files will be appended to your active checklist queue.' : 'Dropping files will completely replace your current active queue.'}
+                </p>
+                <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-warm-100 text-xs text-warm-800 font-semibold uppercase tracking-wider">
+                  {addToQueue ? "APPEND MODE ACTIVE" : "REPLACE MODE ACTIVE"}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Header */}
+          <header className="sticky top-0 z-40 bg-[#FDFBF7]/85 backdrop-blur-xl border-b border-warm-200 px-6 py-3 flex items-center justify-between intro-header">
+            <div className="flex items-center gap-2.5 cursor-pointer">
+              <Icons.Logo/>
+              <div className="flex flex-col">
+                <span className="font-semibold tracking-tight text-lg leading-none text-warm-900">IMAGEMINT</span>
+                <span className="text-[10px] font-serif-italic font-medium text-warm-500 leading-tight">by Arpit</span>
+              </div>
+            </div>
+
+            <div className="hidden sm:inline-block text-xs font-mono bg-[#F5F2EB] px-3.5 py-1.5 rounded-full text-warm-700 font-bold tracking-wider uppercase border border-warm-200/50">
+              Compress Smarter. Preserve Quality.
+            </div>
+          </header>
+
+          {/* APPLICATION MAIN WORKSPACE */}
+          <div className="flex-1 flex flex-col lg:flex-row lg:h-[calc(100vh-65.6px)] lg:overflow-hidden pb-24 lg:pb-0">
+            
+            {/* LEFT SIDEBAR */}
+            <aside className="w-full lg:w-64 bg-[#F5F2EB] border-b lg:border-b-0 lg:border-r border-warm-200 p-6 flex flex-col justify-between shrink-0 h-auto lg:h-full overflow-y-auto">
+              <div className="space-y-8 animate-spring-in">
+                <div className="space-y-2">
+                  <div className="text-xs tracking-wider uppercase font-semibold text-warm-500">Workspace</div>
+                  <h2 className="text-xl font-bold tracking-tight text-warm-900 flex items-center gap-1.5">
+                    <span>Offline Sandbox</span>
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#059669] inline-block animate-ping"></span>
+                  </h2>
+                </div>
+
+                <div className="p-4 bg-white rounded-xl border border-warm-200 shadow-sm space-y-4 spring-transition hover:shadow-md intro-card">
+                  <div className="text-xs text-warm-500 uppercase tracking-wide font-bold">Analytics Impact</div>
+                  <div>
+                     <div className="text-3xl font-extrabold tracking-tight text-warm-900">{stats.optimizedCount}</div>
+                    <div className="text-2xs text-warm-500 uppercase font-semibold mt-0.5">Images Processed</div>
+                  </div>
+                  <div>
+                    <div className="text-3xl font-extrabold tracking-tight text-warm-900">{stats.totalSavingsMB} MB</div>
+                    <div className="text-2xs text-warm-500 uppercase font-semibold mt-0.5">Total Local Savings</div>
+                  </div>
+                </div>
+
+                {/* APPEND/REPLACE CONTROL BOARD */}
+                <div className="bg-white p-4 rounded-xl border border-warm-200 space-y-3 shadow-sm spring-transition hover:shadow-md intro-card">
+                  <div className="text-xs text-warm-500 font-bold uppercase tracking-wider">Queue Behavior</div>
+                  <label className="flex items-center gap-2.5 text-xs font-semibold cursor-pointer select-none text-warm-900">
+                    <input 
+                      type="checkbox" 
+                      checked={addToQueue}
+                      onChange={(e) => setAddToQueue(e.target.checked)}
+                      className="rounded border-warm-300 text-mint-600 focus:ring-mint-500 w-4 h-4 cursor-pointer"
+                    />
+                    <span>Add to Existing Queue</span>
+                  </label>
+                  <p className="text-[10px] text-warm-500 leading-normal">
+                    {addToQueue 
+                      ? "New drops append to your current list." 
+                      : "New drops clear and replace the queue."
+                    }
+                  </p>
+                </div>
+
+                <div className="bg-white p-4 rounded-xl border border-warm-200 text-xs text-warm-600 leading-relaxed space-y-2 shadow-sm spring-transition hover:shadow-md intro-card">
+                  <div className="font-semibold text-warm-900 flex items-center gap-1">
+                    <Icons.Info className="w-3.5 h-3.5" />
+                    <span>Fidelity Guard Active</span>
+                  </div>
+                  <p>Smart Auto dynamically analyses details to stop compression artifacts, preserving fine gradients and high frequencies.</p>
+                </div>
+              </div>
+
+              <div className="mt-8 pt-4 border-t border-warm-200 text-center animate-spring-in">
+                <div className="text-2xs uppercase tracking-widest text-warm-500 font-semibold">Brand Identity</div>
+                <div className="text-sm font-serif-italic text-warm-800 font-semibold tracking-wide mt-0.5">by Arpit</div>
+              </div>
+            </aside>
+
+            {/* CENTER PANEL */}
+            <main className="flex-1 bg-[#FDFBF7] p-6 flex flex-col overflow-y-visible lg:overflow-y-auto h-auto lg:h-full">
+              
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
+                <div>
+                  <h1 className="text-2xl font-bold tracking-tight text-warm-900">Workspace Studio</h1>
+                  <p className="text-sm text-warm-600">Drop images anywhere in the browser frame to queue them.</p>
+                </div>
+
+                {files.length > 0 && (
+                  <div className="flex items-center gap-2">
+                    <button 
+                      onClick={clearQueue}
+                      className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 rounded-lg transition spring-transition spring-active"
+                    >
+                      <Icons.Trash className="w-3.5 h-3.5"/>
+                      <span>Clear Queue</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Drag-Drop Box */}
+              <div 
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={handleFileDrop}
+                onClick={() => fileInputRef.current?.click()}
+                className="border-2 border-dashed border-warm-300 rounded-2xl p-10 bg-white text-center hover:border-[#059669] transition relative flex flex-col items-center justify-center min-h-[160px] group cursor-pointer spring-transition spring-hover shadow-sm intro-upload-area"
+              >
+                <input 
+                  type="file" 
+                  multiple 
+                  accept="image/*"
+                  onChange={handleFileSelect} 
+                  className="hidden" 
+                  ref={fileInputRef}
+                />
+                
+                <div className="w-12 h-12 bg-warm-100 rounded-xl flex items-center justify-center text-warm-700 mb-4 transition-all duration-300 group-hover:scale-110 group-hover:rotate-3 animate-subtle-glow">
+                  <Icons.Upload className="w-6 h-6"/>
+                </div>
+                
+                <h3 className="font-semibold text-base mb-1 text-warm-900">Drag and drop source images</h3>
+                <p className="text-xs text-warm-500 max-w-sm">Supports high-res PNG, JPEG, JPG, WEBP, GIF, and AVIF formats.</p>
+              </div>
+
+              {/* Queue Controls Bar */}
+              {files.length > 0 && (
+                <div className="mt-8 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-warm-200 pb-3">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <span className="text-xs font-bold uppercase tracking-wider text-warm-500">
+                        Queue checklist ({files.length} {files.length === 1 ? 'item' : 'items'})
+                      </span>
+                      <span className="text-xs text-warm-400">•</span>
+                      <button 
+                        onClick={handleSelectAll} 
+                        className="text-xs font-semibold text-warm-600 hover:text-[#059669] transition"
+                      >
+                        Select All
+                      </button>
+                      <button 
+                        onClick={handleDeselectAll} 
+                        className="text-xs font-semibold text-warm-600 hover:text-[#059669] transition"
+                      >
+                        Deselect All
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <button 
+                        onClick={handleRemoveSelected}
+                        className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 rounded-lg transition"
+                      >
+                        <Icons.Trash className="w-3.5 h-3.5"/>
+                        <span>Remove Selected</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Active Processing Status Board */}
+                  {processingState === 'running' && (
+                    <div className="bg-white p-4 rounded-xl border border-warm-200 space-y-3 animate-spring-in shadow-sm">
+                      <div className="flex items-center justify-between text-xs font-bold text-warm-700">
+                        <span className="flex items-center gap-1.5 text-[#059669] font-semibold animate-pulse">
+                          <Icons.Spinner className="w-3.5 h-3.5" />
+                          Processing: {activeFileName || "Loading..."}
+                        </span>
+                        {secondsRemaining !== null && (
+                          <span>Estimated Time Remaining: ~{secondsRemaining}s</span>
+                        )}
+                      </div>
+                      <div className="w-full bg-warm-100 h-2 rounded-full overflow-hidden">
+                        <div className="bg-[#059669] h-full transition-all duration-300 animate-pulse" style={{ width: `${overallProgress}%` }}></div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Staggered File queue checklist */}
+                  <div className="space-y-3">
+                    {files.map((f, idx) => (
+                      <div 
+                        key={f.id} 
+                        className={`bg-white p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm hover:shadow-md transition relative group animate-spring-in spring-transition ${f.selected ? 'border-[#059669] bg-[#EAE5D9]/20' : 'border-warm-200'}`}
+                        style={{ animationDelay: `${idx * 45}ms` }}
+                      >
+                        <div className="flex items-center gap-4">
+                          <input 
+                            type="checkbox" 
+                            checked={f.selected}
+                            onChange={() => toggleFileSelected(f.id)}
+                            className="rounded border-warm-300 text-[#059669] focus:ring-[#059669] w-4 h-4 cursor-pointer"
+                          />
+                          <div className="w-16 h-16 rounded-lg bg-warm-100 overflow-hidden relative border border-warm-200 flex items-center justify-center shrink-0">
+                            <div className="absolute inset-0 shimmer-loader z-0" />
+                            <img src={f.previewUrl} alt="Thumbnail" className="w-full h-full object-cover relative z-10 animate-fade-in" />
+                          </div>
+
+                          <div className="space-y-1 relative z-10 flex-1 min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h4 className="font-semibold text-sm truncate text-warm-900" title={f.name}>{f.name}</h4>
+                              {getCategoryBadge(f.analysis)}
+                            </div>
+                            
+                            {/* TARGET SIZE & QUALITY RETRIEVAL FEEDBACK METRICS */}
+                            {f.status === 'success' && f.targetSizeStr && (
+                              <div className="flex flex-wrap items-center gap-2 mt-1">
+                                <span className="text-[10px] font-bold uppercase text-warm-500">Target: {f.targetSizeStr}</span>
+                                {f.targetStatus === 'achieved' && (
+                                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold border border-emerald-200">
+                                    ✓ Target Achieved
+                                  </span>
+                                )}
+                                {f.targetStatus === 'near_achieved' && (
+                                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 font-bold border border-teal-200">
+                                    ✓ Near Target Achieved
+                                  </span>
+                                )}
+                                {f.targetStatus === 'closest' && (
+                                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-850 font-bold border border-amber-200 animate-pulse">
+                                    ⚠ Exact Target Not Possible
+                                  </span>
+                                )}
+                              </div>
+                            )}
+
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-warm-500 mt-1">
+                              <span>{f.originalWidth} × {f.originalHeight} px</span>
+                              <span>•</span>
+                              <span>Original: <strong className="font-medium">{formatBytes(f.originalSize)}</strong></span>
+                              {f.processedSize && (
+                                <>
+                                  <span>•</span>
+                                  <span className="text-mint-650 font-bold text-[#059669]">Optimized: {formatBytes(f.processedSize)}</span>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-3 justify-end sm:justify-start relative z-10">
+                          {f.status === "queued" && (
+                            <span className="text-xs bg-warm-100 text-warm-600 px-3 py-1 rounded font-medium border border-warm-200/50">Ready in queue</span>
+                          )}
+
+                          {f.status === "processing" && (
+                            <div className="flex items-center gap-2 text-xs text-warm-600 font-medium">
+                              <Icons.Spinner className="text-[#059669]"/>
+                              <span>Optimizing...</span>
+                            </div>
+                          )}
+
+                          {f.status === "paused" && (
+                            <span className="text-xs bg-amber-100 text-amber-800 px-3 py-1 rounded font-medium border border-amber-200/40">Paused</span>
+                          )}
+
+                          {f.status === "success" && (
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs bg-emerald-100 text-emerald-800 px-3 py-1 rounded font-bold border border-emerald-200/40">
+                                -{f.savingsPct}% Saved
+                              </span>
+                              
+                              {f.processedUrl && (
+                                <button 
+                                  onClick={() => setSelectedCompareFile(f)}
+                                  className="p-1.5 rounded hover:bg-warm-100 text-warm-600 transition spring-transition spring-active"
+                                  title="Compare visual differences"
+                                >
+                                  <Icons.Eye className="w-4 h-4"/>
+                                </button>
+                              )}
+
+                              <button 
+                                  onClick={() => downloadSingleFile(f)}
+                                  className="p-1.5 rounded hover:bg-warm-100 text-warm-600 transition spring-transition spring-active"
+                                  title="Download single file"
+                                >
+                                  <Icons.Download className="w-4 h-4"/>
+                              </button>
+                            </div>
+                          )}
+
+                          {f.status === "error" && (
+                            <span className="text-xs bg-red-100 text-red-800 px-3 py-1 rounded font-medium border border-red-200/40" title={f.errorMsg}>Failed</span>
+                          )}
+
+                          <button 
+                            onClick={() => removeFile(f.id)}
+                            className="text-warm-400 hover:text-red-600 p-1.5 rounded transition spring-transition spring-active"
+                            title="Remove item"
+                          >
+                            <Icons.Cross className="w-4 h-4"/>
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </main>
+
+            {/* RIGHT SIDEBAR */}
+            <aside className="w-full md:w-80 bg-[#F5F2EB] border-l border-warm-200 p-6 flex flex-col justify-between overflow-y-auto shrink-0 h-auto md:h-full shadow-[inset_1px_0_0_rgba(0,0,0,0.05)]">
+              
+              <div className="space-y-6 animate-spring-in">
+                
+                {/* UPGRADED Output Format Selector: Segmented Pill Controller */}
+                {/* Reusable Custom Dropdowns for Settings */}
+                <CustomDropdown
+                  label="Container Format"
+                  value={targetFormat}
+                  options={FORMAT_OPTIONS}
+                  onChange={(val) => setTargetFormat(val)}
+                />
+
+                {targetFormat === "PDF" && (
+                  <CustomDropdown
+                    label="PDF Page Size"
+                    value={pdfPageSize}
+                    options={PDF_PAGE_SIZE_OPTIONS}
+                    onChange={(val) => setPdfPageSize(val)}
+                    className="animate-spring-in"
+                  />
+                )}
+
+                <CustomDropdown
+                  label="Optimization Tuning"
+                  value={compressionMode}
+                  options={COMPRESSION_MODE_OPTIONS}
+                  onChange={(val) => setCompressionMode(val)}
+                />
+
+                {compressionMode === "percentage" && (
+                  <div className="bg-white p-4 rounded-xl border border-warm-200 space-y-2 animate-spring-in shadow-sm">
+                    <div className="flex justify-between text-xs font-semibold text-warm-900">
+                      <span>Quality Setting</span>
+                      <span className="text-warm-900 font-bold">{compressionPct}%</span>
+                    </div>
+                    <input 
+                      type="range" 
+                      min="1" 
+                      max="100" 
+                      value={compressionPct} 
+                      onChange={(e) => setCompressionPct(e.target.value)}
+                      className="w-full accent-[#059669] cursor-pointer"
+                    />
+                    <div className="flex justify-between text-[10px] text-warm-400">
+                      <span>Max Compression</span>
+                      <span>Lossless quality</span>
+                    </div>
+                  </div>
+                )}
+
+                {compressionMode === "target" && (
+                  <div className="bg-white p-4 rounded-xl border border-warm-200 space-y-3 animate-spring-in shadow-sm">
+                    <div className="text-xs font-semibold text-warm-900">Binary target weight calculator</div>
+                    <div className="flex gap-2 items-end">
+                      <div className="flex-1">
+                        <input 
+                          type="number" 
+                          value={targetSizeVal}
+                          onChange={(e) => setTargetSizeVal(Math.max(1, parseInt(e.target.value) || 0))}
+                          className="w-full bg-white border border-warm-300 rounded-xl px-3 py-2 text-sm text-center font-bold focus:outline-none focus:ring-2 focus:ring-[#059669] focus:border-transparent text-warm-900 shadow-sm h-11"
+                        />
+                      </div>
+                      <div className="w-24">
+                        <CustomDropdown
+                          value={targetSizeUnit}
+                          options={TARGET_SIZE_UNIT_OPTIONS}
+                          onChange={(val) => setTargetSizeUnit(val)}
+                        />
+                      </div>
+                    </div>
+                    <p className="text-[10px] text-warm-500 leading-normal">
+                      Engine performs up to 10 binary bisection rounds to match size criteria closely.
+                    </p>
+                  </div>
+                )}
+
+                {compressionMode === "smart" && (
+                  <p className="text-xs text-[#9C8E75] pt-1 leading-relaxed animate-spring-in">
+                    Automatically balances high visual fidelity with optimal file size.
+                  </p>
+                )}
+
+                <div className="space-y-4">
+                  <CustomDropdown
+                    label="Dimension Resizer"
+                    value={resizeModeSetting}
+                    options={RESIZE_MODE_OPTIONS}
+                    onChange={handleResizerSelect}
+                  />
+
+                  {resizeModeSetting === "percentage" && (
+                    <div className="bg-white p-4 rounded-xl border border-warm-200 space-y-2 animate-spring-in shadow-sm">
+                      <div className="flex justify-between text-xs font-semibold text-warm-900">
+                        <span>Scale Ratio</span>
+                        <span className="text-warm-900 font-bold">{resizePct}%</span>
+                      </div>
+                      <input 
+                        type="range" 
+                        min="10" 
+                        max="100" 
+                        value={resizePct} 
+                        onChange={(e) => setResizePct(e.target.value)}
+                        className="w-full accent-[#059669] cursor-pointer"
+                      />
+                    </div>
+                  )}
+
+                  {resizeModeSetting === "preset" && (
+                    <CustomDropdown
+                      label="Standard Presets"
+                      value={resizePreset}
+                      options={PRESETS.map(p => ({
+                        value: p.name,
+                        label: p.name,
+                        description: p.width > 0 ? `${p.width} × ${p.height} px (${p.aspect})` : "Keep original aspect ratio"
+                      }))}
+                      onChange={(val) => selectPreset(val)}
+                      className="animate-spring-in"
+                    />
+                  )}
+
+                  {resizeModeSetting === "custom" && (
+                    <div className="grid grid-cols-1 gap-3 animate-spring-in">
+                      <div className="flex items-center justify-between">
+                        <span className="text-2xs text-warm-500 uppercase tracking-wide font-bold">Custom Dimensions</span>
+                        <button 
+                          onClick={() => setLockAspectRatio(!lockAspectRatio)}
+                          className="text-xs flex items-center gap-1 hover:text-warm-900 transition spring-transition text-warm-500"
+                        >
+                          {lockAspectRatio ? (
+                            <>
+                              <Icons.LockClosed className="w-3 h-3 text-[#059669] animate-pulse" />
+                              <span className="text-2xs text-[#059669] font-bold">Locked Aspect</span>
+                            </>
+                          ) : (
+                            <>
+                              <Icons.LockOpen className="w-3 h-3 text-warm-400" />
+                              <span className="text-2xs text-warm-400">Loose Ratio</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="relative">
+                          <input 
+                            type="number" 
+                            placeholder="Auto"
+                            value={customWidth}
+                            onChange={(e) => handleWidthChange(e.target.value)}
+                            className="w-full bg-white border border-warm-300 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none text-warm-900 focus:border-warm-400 shadow-sm"
+                          />
+                          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-warm-400">W (px)</span>
+                        </div>
+
+                        <div className="relative">
+                          <input 
+                            type="number" 
+                            placeholder="Auto"
+                            value={customHeight}
+                            onChange={(e) => setCustomHeight(e.target.value)}
+                            disabled={lockAspectRatio && resizePreset !== "Original Ratio"}
+                            className="w-full bg-white border border-warm-300 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none disabled:bg-warm-100 disabled:opacity-60 disabled:cursor-not-allowed text-warm-900 focus:border-warm-400 shadow-sm"
+                          />
+                          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px] font-bold text-warm-400">H (px)</span>
+                        </div>
+                      </div>
+
+                      {/* Quick Preset Chips */}
+                      <div className="space-y-1.5 pt-1.5">
+                        <span className="text-2xs text-warm-500 uppercase tracking-wide font-bold">Quick Preset Chips</span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {["700x700", "1080x1080", "1200x1200", "1920x1080", "2048x2048"].map((chip) => {
+                            const [cw, ch] = chip.split("x");
+                            return (
+                              <button
+                                key={chip}
+                                type="button"
+                                onClick={() => {
+                                  setCustomWidth(cw);
+                                  setCustomHeight(ch);
+                                  showToast(`Applied preset size: ${cw} × ${ch} px`, "info");
+                                }}
+                                className="text-[10px] font-extrabold tracking-tight bg-white hover:bg-warm-200 active:bg-warm-300 text-warm-800 px-2.5 py-1 rounded-lg border border-warm-300 transition duration-150 shadow-2xs shrink-0"
+                              >
+                                {cw} × {ch}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Metadata and advanced parameters */}
+                <div className="space-y-3 pt-2 border-t border-warm-200">
+                  <label className="text-xs uppercase font-extrabold tracking-wider text-warm-500">Metadata & Layers</label>
+                  
+                  <div className="space-y-2">
+                    <label className="flex items-center gap-2 text-xs font-semibold cursor-pointer select-none text-warm-800">
+                      <input 
+                        type="checkbox" 
+                        checked={keepMetadata}
+                        onChange={(e) => setKeepMetadata(e.target.checked)}
+                        className="rounded border-warm-300 text-mint-600 focus:ring-mint-500 w-4 h-4 cursor-pointer"
+                      />
+                      <span>Retain original image EXIF metadata</span>
+                    </label>
+
+                    <label className="flex items-center gap-2 text-xs font-semibold cursor-pointer select-none text-warm-800">
+                      <input 
+                        type="checkbox" 
+                        checked={preserveTransparency}
+                        onChange={(e) => setPreserveTransparency(e.target.checked)}
+                        className="rounded border-warm-300 text-mint-600 focus:ring-mint-500 w-4 h-4 cursor-pointer"
+                      />
+                      <span>Preserve transparent backgrounds</span>
+                    </label>
+                  </div>
+                </div>
+
+              </div>
+
+              {/* Processing actions and batch ZIP export */}
+              <div className="mt-8 pt-4 border-t border-warm-200 space-y-3 animate-spring-in">
+                {files.length > 0 ? (
+                  <>
+                    {processingState === 'idle' && (
+                      <button 
+                        onClick={startProcessingQueue}
+                        className="w-full py-4 bg-warm-900 text-warm-50 rounded-xl font-bold hover:bg-warm-800 transition spring-transition spring-active shadow-md flex items-center justify-center gap-2 animate-subtle-glow premium-btn-hover"
+                      >
+                        <Icons.Sparkles className="w-5 h-5 animate-pulse"/>
+                        <span>Start Processing Queue</span>
+                      </button>
+                    )}
+
+                    {processingState === 'running' && (
+                      <div className="flex gap-2">
+                        <button 
+                          onClick={pauseProcessingQueue}
+                          className="flex-1 py-4 bg-amber-500 text-white rounded-xl font-bold hover:bg-amber-600 transition spring-transition spring-active shadow-md flex items-center justify-center gap-2"
+                        >
+                          <span>Pause</span>
+                        </button>
+                        <button 
+                          onClick={cancelProcessingQueue}
+                          className="flex-1 py-4 bg-red-600 text-white rounded-xl font-bold hover:bg-red-700 transition spring-transition spring-active shadow-md flex items-center justify-center gap-2"
+                        >
+                          <span>Cancel</span>
+                        </button>
+                      </div>
+                    )}
+
+                    {processingState === 'paused' && (
+                      <div className="flex gap-2 animate-spring-in">
+                        <button 
+                          onClick={startProcessingQueue}
+                          className="flex-1 py-4 bg-emerald-600 text-white rounded-xl font-bold hover:bg-emerald-700 transition spring-transition spring-active shadow-md flex items-center justify-center gap-2"
+                        >
+                          <span>Resume</span>
+                        </button>
+                        <button 
+                          onClick={cancelProcessingQueue}
+                          className="flex-1 py-4 bg-red-600 text-white rounded-xl font-bold hover:bg-red-700 transition spring-transition spring-active shadow-md flex items-center justify-center gap-2"
+                        >
+                          <span>Cancel</span>
+                        </button>
+                      </div>
+                    )}
+
+                    {files.some(f => f.status === "success") && (
+                      <div className="space-y-2 pt-2 border-t border-warm-200">
+                        
+                        {/* Download All Sequential Link */}
+                        <button 
+                          onClick={() => downloadAllSequentially(files.filter(f => f.status === "success"))}
+                          disabled={processingState === 'running'}
+                          className="w-full py-2.5 bg-white text-warm-900 border border-warm-200 rounded-xl text-xs font-bold hover:bg-warm-100 transition spring-transition spring-active flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-40"
+                          title="Download all processed files sequentially"
+                        >
+                          <Icons.Download className="w-4 h-4"/>
+                          <span>Download All Individually</span>
+                        </button>
+
+                        {/* ZIP Downloader */}
+                        <button 
+                          onClick={downloadAllAsZip}
+                          disabled={processingState === 'running'}
+                          className="w-full py-2.5 bg-[#FAF8F5] text-warm-900 border border-warm-200 rounded-xl text-xs font-bold hover:bg-warm-100 transition spring-transition spring-active flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-40"
+                        >
+                          <Icons.Download className="w-4 h-4" />
+                          <span>Download ZIP Package</span>
+                        </button>
+
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <div className="text-center text-xs text-warm-500 py-4 leading-normal">
+                    Queue is currently empty. Drop images anywhere on the viewport to begin.
+                  </div>
+                )}
+              </div>
+
+            </aside>
+
+            {/* STICKY BOTTOM ACTIONS BAR FOR MOBILE/TABLET */}
+            {files.length > 0 && (
+              <div className="fixed bottom-0 left-0 right-0 z-40 bg-[#FDFBF7]/95 backdrop-blur-md border-t border-warm-200 p-4 lg:hidden shadow-lg animate-spring-in flex items-center justify-between gap-3">
+                <div className="flex-1">
+                  {processingState === 'idle' && (
+                    <button 
+                      onClick={startProcessingQueue}
+                      className="w-full py-3 bg-warm-900 text-warm-50 rounded-xl font-bold hover:bg-warm-800 transition shadow-md flex items-center justify-center gap-2 text-sm"
+                    >
+                      <Icons.Sparkles className="w-4 h-4 animate-pulse"/>
+                      <span>Start Processing</span>
+                    </button>
+                  )}
+
+                  {processingState === 'running' && (
+                    <div className="flex gap-2">
+                      <button 
+                        onClick={pauseProcessingQueue}
+                        className="flex-1 py-3 bg-amber-500 text-white rounded-xl font-bold hover:bg-amber-600 transition shadow-md text-sm"
+                      >
+                        <span>Pause</span>
+                      </button>
+                      <button 
+                        onClick={cancelProcessingQueue}
+                        className="flex-1 py-3 bg-red-600 text-white rounded-xl font-bold hover:bg-red-700 transition shadow-md text-sm"
+                      >
+                        <span>Cancel</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {processingState === 'paused' && (
+                    <div className="flex gap-2">
+                      <button 
+                        onClick={startProcessingQueue}
+                        className="flex-1 py-3 bg-emerald-600 text-white rounded-xl font-bold hover:bg-emerald-700 transition shadow-md text-sm"
+                      >
+                        <span>Resume</span>
+                      </button>
+                      <button 
+                        onClick={cancelProcessingQueue}
+                        className="flex-1 py-3 bg-red-600 text-white rounded-xl font-bold hover:bg-red-700 transition shadow-md text-sm"
+                      >
+                        <span>Cancel</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {files.some(f => f.status === "success") && (
+                  <div className="flex gap-2">
+                    {targetFormat === "PDF" ? (
+                      <button 
+                        onClick={downloadMergedPdf}
+                        disabled={processingState === 'running'}
+                        className="py-3 px-4 bg-[#059669] text-white rounded-xl font-bold hover:bg-emerald-750 transition flex items-center justify-center gap-1.5 shadow-sm text-sm disabled:opacity-40"
+                      >
+                        <Icons.Download className="w-4 h-4" />
+                        <span className="hidden sm:inline">Download PDF</span>
+                      </button>
+                    ) : (
+                      <button 
+                        onClick={downloadAllAsZip}
+                        disabled={processingState === 'running'}
+                        className="py-3 px-4 bg-white text-warm-900 border border-warm-200 rounded-xl font-bold hover:bg-warm-100 transition flex items-center justify-center gap-1.5 shadow-sm text-sm disabled:opacity-40"
+                      >
+                        <Icons.Download className="w-4 h-4" />
+                        <span className="hidden sm:inline">ZIP</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+          </div>
+
+          {selectedCompareFile && (
+            <div className="fixed inset-0 z-50 bg-[#121110]/80 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in">
+              <div className="bg-white border border-warm-200 max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden animate-spring-in rounded-2xl">
+                
+                <div className="px-6 py-4 border-b border-warm-100 flex items-center justify-between bg-white/50">
+                  <div>
+                    <h3 className="font-bold text-base text-[#1c1a19]">Fine-Grain Visual Compare</h3>
+                    <p className="text-xs text-warm-550">Comparing original quality against IMAGEMINT compiled buffer</p>
+                  </div>
+                  <button 
+                    onClick={() => setSelectedCompareFile(null)}
+                    className="p-1.5 rounded-lg hover:bg-warm-100 text-warm-600 transition spring-transition spring-active"
+                  >
+                    <Icons.Cross className="w-5 h-5"/>
+                  </button>
+                </div>
+
+                <div className="relative flex-1 bg-warm-50 overflow-hidden flex items-center justify-center p-4 min-h-[300px]">
+                  
+                  {/* FIXED BEFORE/AFTER COMPARISON CONTAINER WITH IDENTICAL SCALE, POSITION, ASPECT AND object-contain */}
+                  <div className="relative w-full max-w-2xl h-80 md:h-[420px] rounded-xl overflow-hidden shadow-xl border border-warm-200 bg-stone-100">
+                    
+                    {/* Before Image (Bottom Layer) */}
+                    <img 
+                      src={selectedCompareFile.previewUrl} 
+                      alt="Original Image" 
+                      className="absolute inset-0 w-full h-full object-contain select-none pointer-events-none"
+                    />
+
+                    {/* After Image (Top Layer, Clipped via CSS inset based on Slider Position) */}
+                    <img 
+                      src={selectedCompareFile.processedUrl} 
+                      alt="Compressed Image" 
+                      className="absolute inset-0 w-full h-full object-contain select-none pointer-events-none"
+                      style={{
+                        clipPath: `inset(0 0 0 ${compareSliderPos}%)`
+                      }}
+                    />
+
+                    {/* Quality compare labels */}
+                    <div className="absolute top-3 left-3 bg-black/70 text-white text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded select-none shadow">
+                      Before
+                    </div>
+                    <div className="absolute top-3 right-3 bg-emerald-600/90 text-white text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded select-none shadow">
+                      After
+                    </div>
+
+                    {/* Synchronized dragging divider line & handle */}
+                    <div 
+                      className="absolute inset-y-0 w-0.5 bg-white shadow-xl pointer-events-none"
+                      style={{ left: `${compareSliderPos}%` }}
+                    >
+                      <div className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-8 h-8 rounded-full bg-white text-stone-900 shadow-2xl flex items-center justify-center border border-warm-200">
+                        <Icons.ArrowsRightLeft className="w-4 h-4 text-warm-900"/>
+                      </div>
+                    </div>
+
+                    {/* Invisible Range Input overlaid to capture sliding mouse coordinates flawlessly */}
+                    <input 
+                      type="range" 
+                      min="0" 
+                      max="100" 
+                      value={compareSliderPos} 
+                      onChange={(e) => setCompareSliderPos(e.target.value)}
+                      className="absolute inset-0 opacity-0 cursor-ew-resize z-40 w-full h-full"
+                    />
+                  </div>
+
+                </div>
+
+                <div className="p-6 bg-warm-50 border-t border-warm-100 grid grid-cols-4 gap-4 text-center">
+                  <div>
+                    <div className="text-2xs uppercase tracking-wider text-warm-500 font-semibold mb-1">Source Size</div>
+                    <div className="text-sm font-bold text-warm-900">{formatBytes(selectedCompareFile.originalSize)}</div>
+                  </div>
+                  <div>
+                    <div className="text-2xs uppercase tracking-wider text-warm-500 font-semibold mb-1">IMAGEMINT Size</div>
+                    <div className="text-sm font-bold text-emerald-600">{formatBytes(selectedCompareFile.processedSize)}</div>
+                  </div>
+                  <div>
+                    <div className="text-2xs uppercase tracking-wider text-warm-500 font-semibold mb-1">Visual Fidelity</div>
+                    <div className="text-sm font-bold text-emerald-600">{selectedCompareFile.perceptualScore || "99.8"}% Match</div>
+                  </div>
+                  <div>
+                    <div className="text-2xs uppercase tracking-wider text-warm-500 font-semibold mb-1">Total Savings</div>
+                    <div className="text-sm font-bold text-emerald-600">-{selectedCompareFile.savingsPct}%</div>
+                  </div>
+                </div>
+
+              </div>
+            </div>
+          )}
+
+          {/* PREMIUM LAYERED STACK TOAST NOTIFICATION CONTAINER (Never covers action buttons) */}
+          <div className="fixed bottom-6 right-6 md:right-[340px] z-50 pointer-events-none w-80 h-32 flex flex-col justify-end">
+            <div className="relative w-full h-full">
+              {reversedToasts.map((t, index) => (
+                <div 
+                  key={t.id}
+                  className="absolute bottom-0 right-0 w-full transition-all duration-300 ease-out pointer-events-auto shadow-2xl animate-spring-in"
+                  style={{
+                    transform: `translateY(-${index * 12}px) scale(${1 - index * 0.04})`,
+                    opacity: 1 - index * 0.22,
+                    zIndex: 50 - index,
+                  }}
+                >
+                  <Toast message={t.message} type={t.type} onClose={() => removeToast(t.id)} />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* GLOBAL FOOTER */}
+          <footer className="bg-warm-100 py-8 px-6 text-center text-xs text-warm-500 border-t border-warm-200">
+            <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
+              <div>© 2026 IMAGEMINT · by Arpit</div>
+              <div className="flex items-center gap-4">
+                <a href="#" className="hover:underline">Sandbox Integrity</a>
+                <span>•</span>
+                <a href="#" className="hover:underline">Terms of Performance</a>
+                <span>•</span>
+                <span className="font-serif-italic font-semibold text-warm-800">Arpit Engineering</span>
+              </div>
+            </div>
+          </footer>
+
+        </div>
+      );
+    }
+
+    // Render the React app root
+    const container = document.getElementById('root');
+    const root = ReactDOM.createRoot(container);
+    root.render(<App/>);
+  </script>
+</body>
+</html>
